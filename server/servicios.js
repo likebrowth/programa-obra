@@ -1,0 +1,57 @@
+import nodemailer from 'nodemailer';
+import { config } from './config.js';
+import { getDb } from './db.js';
+
+export function registrarHistorial({ viviendaId, user, accion, campo = null, anterior = null, nuevo = null, detalle = null }) {
+  getDb().prepare(`INSERT INTO historial (vivienda_id, usuario_id, usuario_nombre, accion, campo, valor_anterior, valor_nuevo, detalle)
+    VALUES (?,?,?,?,?,?,?,?)`).run(viviendaId, user?.id ?? null, user ? `${user.nombre} (${user.email})` : 'Sistema',
+    accion, campo, anterior == null ? null : String(anterior), nuevo == null ? null : String(nuevo), detalle);
+}
+
+let transport;
+function mailer() {
+  if (!config.smtp.host) return null;
+  if (!transport) {
+    transport = nodemailer.createTransport({
+      host: config.smtp.host,
+      port: config.smtp.port,
+      secure: config.smtp.port === 465,
+      auth: config.smtp.user ? { user: config.smtp.user, pass: config.smtp.pass } : undefined,
+    });
+  }
+  return transport;
+}
+
+export const correosEnviados = []; // útil para pruebas / diagnóstico
+
+async function enviarCorreo(to, subject, text) {
+  correosEnviados.push({ to, subject, text });
+  if (correosEnviados.length > 50) correosEnviados.shift();
+  const t = mailer();
+  if (!t) {
+    console.log(`[correo:simulado] → ${to.join(', ')} | ${subject}`);
+    return;
+  }
+  try {
+    await t.sendMail({ from: config.smtp.from, to: to.join(', '), subject, text });
+  } catch (e) {
+    console.error('[correo] Error al enviar:', e.message);
+  }
+}
+
+// Aviso en plataforma + correo a administración (Danna y Jennifer).
+export function notificarAdmins({ vivienda, tipo, mensaje }) {
+  const db = getDb();
+  const admins = db.prepare("SELECT id, email FROM usuarios WHERE rol = 'admin' AND activo = 1").all()
+    .filter((a) => config.adminEmails.includes(a.email.toLowerCase()));
+  const ins = db.prepare('INSERT INTO notificaciones (usuario_id, vivienda_id, tipo, mensaje) VALUES (?,?,?,?)');
+  for (const a of admins) ins.run(a.id, vivienda?.id ?? null, tipo, mensaje);
+  const link = config.appUrl && vivienda ? `\n\nAbrir expediente: ${config.appUrl}/admin/proyectos/${vivienda.id}` : '';
+  enviarCorreo(config.adminEmails, `[Casas 10X Obra] ${mensaje}`, `${mensaje}${link}\n\n— Sistema de Control de Obra Casas 10X`);
+}
+
+export function notificarUsuario(usuarioId, { vivienda, tipo, mensaje }) {
+  if (!usuarioId) return;
+  getDb().prepare('INSERT INTO notificaciones (usuario_id, vivienda_id, tipo, mensaje) VALUES (?,?,?,?)')
+    .run(usuarioId, vivienda?.id ?? null, tipo, mensaje);
+}

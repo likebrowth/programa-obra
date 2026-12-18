@@ -1,0 +1,9 @@
+{
+  "name": "Casas 10X · Control de Obra",
+  "short_name": "Obra 10X",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F5F5",
+  "theme_color": "#141414",
+  "icons": [{ "src": "/icon.png", "sizes": "512x512", "type": "image/png" }]
+}
