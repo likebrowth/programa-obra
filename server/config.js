@@ -20,12 +20,13 @@ export const config = {
     .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
   appUrl: process.env.APP_URL || '',
   timezone: process.env.TZ_APP || 'America/Hermosillo',
+  resendKey: process.env.RESEND_API_KEY,
   smtp: {
     host: process.env.SMTP_HOST,
     port: Number(process.env.SMTP_PORT || 587),
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS,
-    from: process.env.SMTP_FROM || 'Casas 10X Obra <no-reply@casas10x.com>',
+    from: process.env.EMAIL_FROM || process.env.SMTP_FROM || 'Casas 10X Obra <no-reply@casas10x.com>',
   },
   s3: {
     bucket: process.env.S3_BUCKET,

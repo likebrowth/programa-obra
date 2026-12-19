@@ -84,8 +84,10 @@ npm test
    - `DATA_DIR=/data`
    - `SEED_DEMO=true` solo si quieres los datos de ejemplo en el primer arranque (después cámbiala a `false`)
    - `APP_URL` = URL pública (para los enlaces de los correos)
-   - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` para el correo (p. ej. Google Workspace con
-     contraseña de aplicación: `smtp.gmail.com`, 587). Sin SMTP los avisos quedan solo dentro de la plataforma.
+   - Correo (avisos a Danna y Jennifer): **`RESEND_API_KEY`** + `EMAIL_FROM` (API por HTTPS, funciona en cualquier plan
+     de Railway; el dominio del remitente debe estar verificado en Resend). Alternativa: `SMTP_HOST`, `SMTP_PORT`,
+     `SMTP_USER`, `SMTP_PASS` (Railway solo permite SMTP saliente en plan Pro). Sin ninguno, los avisos quedan solo
+     dentro de la plataforma. Verifica con el botón **Probar correo** en *Alertas y reportes*.
 4. **Settings → Networking → Generate Domain** (o conecta `obra.casas10x.com` con un CNAME).
 5. Verifica `https://<dominio>/api/salud` → `{"ok":true}`.
 

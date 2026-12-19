@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { api } from '../../api.js';
+import { useSesion } from '../../sesion.jsx';
 import { Link } from 'react-router-dom';
 import { useCarga, Estatus, Cargando, fmtFecha } from '../../components/ui.jsx';
 import Icon from '../../components/Icon.jsx';
@@ -14,6 +16,11 @@ const TARJETAS = [
 export default function Panel() {
   const { data } = useCarga('/api/admin/alertas');
   const [sel, setSel] = useState('recibido_pendiente');
+  const { avisar } = useSesion();
+  const probarCorreo = async () => {
+    try { await api('/api/admin/correo-prueba', { method: 'POST' }); avisar('Correo de prueba enviado a Danna y Jennifer'); }
+    catch (e) { avisar(e.data?.detalle || e.message, true); }
+  };
   if (!data) return <Cargando />;
   const lista = data.alertas[sel];
   return (
@@ -21,6 +28,7 @@ export default function Panel() {
       <div className="pagehead">
         <div><div className="eyebrow">Administración</div><h1>Alertas y reportes</h1></div>
         <div className="spacer" />
+        <button className="btn fantasma" onClick={probarCorreo}>Probar correo</button>
         <a className="btn" href="/api/admin/export.csv"><Icon n="descarga" s={16} />Exportar CSV</a>
         <a className="btn negro" href="/api/admin/export.xlsx"><Icon n="descarga" s={16} />Exportar Excel</a>
       </div>

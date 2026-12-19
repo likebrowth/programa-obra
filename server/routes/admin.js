@@ -2,6 +2,8 @@ import { Router } from 'express';
 import ExcelJS from 'exceljs';
 import { getDb } from '../db.js';
 import { requiereAdmin } from '../auth.js';
+import { enviarCorreo } from '../servicios.js';
+import { config } from '../config.js';
 import { generarPdf, nombreArchivo, fmtFechaHora } from '../pdf.js';
 import { resumenSQL, decorar } from './viviendas.js';
 import { TIPOS_OBRA, ESTATUS, tipoCierre, RECIBIDO_SECCIONES, PREENTREGA_SECCIONES, itemsDe } from '../../shared/catalogo.js';
@@ -10,6 +12,13 @@ const r = Router();
 r.use(requiereAdmin);
 
 const hoy = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Hermosillo' }).format(new Date());
+
+// Prueba de envío de correo a Administración
+r.post('/correo-prueba', async (req, res) => {
+  const r2 = await enviarCorreo(config.adminEmails, '[Casas 10X Obra] Correo de prueba',
+    `Correo de prueba enviado por ${req.user.nombre}. Si lo recibes, las notificaciones automáticas ya funcionan.`);
+  res.status(r2.ok ? 200 : 502).json(r2);
+});
 
 // Panel de alertas
 r.get('/alertas', (_req, res) => {

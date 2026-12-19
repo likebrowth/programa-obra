@@ -24,18 +24,38 @@ function mailer() {
 
 export const correosEnviados = []; // útil para pruebas / diagnóstico
 
-async function enviarCorreo(to, subject, text) {
+export async function enviarCorreo(to, subject, text) {
   correosEnviados.push({ to, subject, text });
   if (correosEnviados.length > 50) correosEnviados.shift();
+  if (config.resendKey) {
+    try {
+      const r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${config.resendKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: config.smtp.from, to, subject, text }),
+      });
+      if (!r.ok) {
+        const detalle = `Resend ${r.status}: ${await r.text()}`;
+        console.error('[correo]', detalle);
+        return { ok: false, detalle };
+      }
+      return { ok: true, via: 'resend' };
+    } catch (e) {
+      console.error('[correo] Error al enviar con Resend:', e.message);
+      return { ok: false, detalle: e.message };
+    }
+  }
   const t = mailer();
   if (!t) {
     console.log(`[correo:simulado] → ${to.join(', ')} | ${subject}`);
-    return;
+    return { ok: false, detalle: 'Correo no configurado (falta RESEND_API_KEY o SMTP_HOST)' };
   }
   try {
     await t.sendMail({ from: config.smtp.from, to: to.join(', '), subject, text });
+    return { ok: true, via: 'smtp' };
   } catch (e) {
     console.error('[correo] Error al enviar:', e.message);
+    return { ok: false, detalle: e.message };
   }
 }
 
