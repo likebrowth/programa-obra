@@ -45,8 +45,13 @@ export function crearApp() {
   // Frontend compilado (SPA)
   const dist = path.resolve(__dirname, '..', 'dist');
   if (fs.existsSync(dist)) {
-    app.use(express.static(dist, { index: false, maxAge: '1h' }));
-    app.get('/{*splat}', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+    // Los assets llevan hash en el nombre: caché larga. index.html nunca se cachea para que cada deploy se vea al instante.
+    app.use('/assets', express.static(path.join(dist, 'assets'), { maxAge: '30d', immutable: true }));
+    app.use(express.static(dist, { index: false, maxAge: 0 }));
+    app.get('/{*splat}', (_req, res) => {
+      res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.sendFile(path.join(dist, 'index.html'));
+    });
   }
 
   // eslint-disable-next-line no-unused-vars
