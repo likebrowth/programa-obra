@@ -124,6 +124,11 @@ BEGIN SELECT RAISE(ABORT, 'El historial es inmutable'); END;
 CREATE TRIGGER IF NOT EXISTS historial_no_delete BEFORE DELETE ON historial
 BEGIN SELECT RAISE(ABORT, 'El historial es inmutable'); END;
 
+CREATE TABLE IF NOT EXISTS configuracion (
+  clave  TEXT PRIMARY KEY,
+  valor  TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS notificaciones (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,
   usuario_id   INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
@@ -155,4 +160,14 @@ export function normalizarDomicilio(s) {
   return String(s || '')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+export function getConfig(clave, porDefecto = null) {
+  const r = getDb().prepare('SELECT valor FROM configuracion WHERE clave = ?').get(clave);
+  return r ? JSON.parse(r.valor) : porDefecto;
+}
+
+export function setConfig(clave, valor) {
+  getDb().prepare('INSERT INTO configuracion (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor')
+    .run(clave, JSON.stringify(valor));
 }

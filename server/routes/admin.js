@@ -2,7 +2,8 @@ import { Router } from 'express';
 import ExcelJS from 'exceljs';
 import { getDb } from '../db.js';
 import { requiereAdmin } from '../auth.js';
-import { enviarCorreo } from '../servicios.js';
+import { enviarCorreo, destinatariosAvisos } from '../servicios.js';
+import { setConfig } from '../db.js';
 import { config } from '../config.js';
 import { generarPdf, nombreArchivo, fmtFechaHora } from '../pdf.js';
 import { resumenSQL, decorar } from './viviendas.js';
@@ -13,11 +14,37 @@ r.use(requiereAdmin);
 
 const hoy = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Hermosillo' }).format(new Date());
 
-// Prueba de envío de correo a Administración
+const esCorreo = (x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x);
+const limpiar = (lista) => [...new Set((Array.isArray(lista) ? lista : String(lista || '').split(/[,;\s]+/))
+  .map((x) => String(x).trim().toLowerCase()).filter(Boolean))];
+
+// Configuración de correo: a quién llegan los avisos y cómo está configurado el envío
+r.get('/correo', (_req, res) => {
+  res.json({
+    destinatarios: destinatariosAvisos(),
+    remitente: config.smtp.from,
+    proveedor: config.resendKey ? 'Resend' : config.smtp.host ? 'SMTP' : null,
+  });
+});
+
+r.put('/correo', (req, res) => {
+  const lista = limpiar(req.body?.destinatarios);
+  const malos = lista.filter((x) => !esCorreo(x));
+  if (malos.length) return res.status(400).json({ error: `Correo no válido: ${malos.join(', ')}` });
+  if (!lista.length) return res.status(400).json({ error: 'Agrega al menos un correo' });
+  setConfig('correos_avisos', lista);
+  res.json({ destinatarios: lista });
+});
+
+// Prueba de envío: a los correos que se escriban (o a los destinatarios de avisos si se deja vacío)
 r.post('/correo-prueba', async (req, res) => {
-  const r2 = await enviarCorreo(config.adminEmails, '[Casas 10X Obra] Correo de prueba',
-    `Correo de prueba enviado por ${req.user.nombre}. Si lo recibes, las notificaciones automáticas ya funcionan.`);
-  res.status(r2.ok ? 200 : 502).json(r2);
+  const para = limpiar(req.body?.para);
+  const destino = para.length ? para : destinatariosAvisos();
+  const malos = destino.filter((x) => !esCorreo(x));
+  if (malos.length) return res.status(400).json({ ok: false, detalle: `Correo no válido: ${malos.join(', ')}` });
+  const r2 = await enviarCorreo(destino, '[Casas 10X Obra] Correo de prueba',
+    `Correo de prueba enviado por ${req.user.nombre} desde el Sistema de Control de Obra Casas 10X.\n\nSi lo recibes, las notificaciones automáticas ya funcionan.`);
+  res.status(r2.ok ? 200 : 502).json({ ...r2, para: destino });
 });
 
 // Panel de alertas

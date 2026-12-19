@@ -1,6 +1,6 @@
 import nodemailer from 'nodemailer';
 import { config } from './config.js';
-import { getDb } from './db.js';
+import { getDb, getConfig } from './db.js';
 
 export function registrarHistorial({ viviendaId, user, accion, campo = null, anterior = null, nuevo = null, detalle = null }) {
   getDb().prepare(`INSERT INTO historial (vivienda_id, usuario_id, usuario_nombre, accion, campo, valor_anterior, valor_nuevo, detalle)
@@ -59,6 +59,11 @@ export async function enviarCorreo(to, subject, text) {
   }
 }
 
+// Correos que reciben los avisos automáticos (editable en Alertas y reportes; por defecto Danna y Jennifer).
+export function destinatariosAvisos() {
+  return getConfig('correos_avisos', config.adminEmails);
+}
+
 // Aviso en plataforma + correo a administración (Danna y Jennifer).
 export function notificarAdmins({ vivienda, tipo, mensaje }) {
   const db = getDb();
@@ -67,7 +72,7 @@ export function notificarAdmins({ vivienda, tipo, mensaje }) {
   const ins = db.prepare('INSERT INTO notificaciones (usuario_id, vivienda_id, tipo, mensaje) VALUES (?,?,?,?)');
   for (const a of admins) ins.run(a.id, vivienda?.id ?? null, tipo, mensaje);
   const link = config.appUrl && vivienda ? `\n\nAbrir expediente: ${config.appUrl}/admin/proyectos/${vivienda.id}` : '';
-  enviarCorreo(config.adminEmails, `[Casas 10X Obra] ${mensaje}`, `${mensaje}${link}\n\n— Sistema de Control de Obra Casas 10X`);
+  enviarCorreo(destinatariosAvisos(), `[Casas 10X Obra] ${mensaje}`, `${mensaje}${link}\n\n— Sistema de Control de Obra Casas 10X`);
 }
 
 export function notificarUsuario(usuarioId, { vivienda, tipo, mensaje }) {

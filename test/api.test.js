@@ -205,3 +205,16 @@ test('fotos protegidas: contratista ajeno no puede verlas', async () => {
   assert.equal((await isaac.get(`/api/fotos/${f.id}`)).status, 404);
   assert.equal((await request(app).get(`/api/fotos/${f.id}`)).status, 401);
 });
+
+test('correo: destinatarios editables y prueba a cualquier correo', async () => {
+  let r = await danna.get('/api/admin/correo');
+  assert.deepEqual(r.body.destinatarios, ['danna@casas10x.com', 'jennifer@casas10x.com']);
+  r = await danna.put('/api/admin/correo').send({ destinatarios: ['danna@casas10x.com', 'jennifer@casas10x.com', 'Yo@Ejemplo.com'] });
+  assert.equal(r.status, 200);
+  assert.ok(r.body.destinatarios.includes('yo@ejemplo.com'));
+  assert.equal((await danna.put('/api/admin/correo').send({ destinatarios: ['no-es-correo'] })).status, 400);
+  assert.equal((await perla.get('/api/admin/correo')).status, 403);
+  r = await danna.post('/api/admin/correo-prueba').send({ para: 'prueba@ejemplo.com' });
+  assert.deepEqual(r.body.para, ['prueba@ejemplo.com']);
+  assert.ok(correosEnviados.at(-1).to.includes('prueba@ejemplo.com'));
+});
